@@ -1,129 +1,254 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Flashcards HSK - Google App Script</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HSK Mastery - True Kaiti</title>
+    
     <style>
-        :root { --primary: #e63946; --secondary: #457b9d; --bg: #f1faee; }
-        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
-        .container { width: 90%; max-width: 400px; perspective: 1000px; }
-        .flashcard { width: 100%; height: 350px; position: relative; transform-style: preserve-3d; transition: transform 0.5s; cursor: pointer; }
+        @font-face {
+            font-family: 'TrueKaiti';
+            src: url('https://cdn.jsdelivr.net/gh/project-noonnu/noonfonts_seven@1.0/Kaiti-SC-Regular.woff') format('woff');
+            font-weight: normal;
+            font-style: normal;
+        }
+
+        :root { 
+            --primary: #e63946; --secondary: #457b9d; --bg: #f8f9fa; 
+            --success: #2a9d8f; --dark: #1d3557; --orange: #f4a261;
+        }
+
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
+            background: var(--bg); display: flex; flex-direction: column; 
+            align-items: center; padding: 10px; margin: 0; min-height: 100vh;
+        }
+
+        /* Menu Tab */
+        .tab-menu { 
+            display: flex; width: 100%; max-width: 400px; 
+            background: #e0e0e0; border-radius: 15px; 
+            margin-bottom: 10px; padding: 5px; 
+        }
+        .tab-menu button { 
+            flex: 1; border: none; padding: 10px 5px; 
+            border-radius: 10px; cursor: pointer; 
+            background: transparent; font-weight: bold; 
+            color: #666; transition: 0.3s; font-size: 11px;
+        }
+        .tab-menu button.active { background: white; color: var(--dark); box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+
+        #stats-text { font-size: 14px; color: #888; margin-bottom: 10px; font-weight: bold; }
+
+        .container { width: 100%; max-width: 400px; perspective: 1000px; }
+        .flashcard { 
+            width: 100%; height: 500px; position: relative; 
+            transform-style: preserve-3d; transition: transform 0.5s; 
+        }
         .flashcard.flipped { transform: rotateY(180deg); }
-        .card-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center; border-radius: 20px; background: white; box-shadow: 0 10px 25px rgba(0,0,0,0.1); text-align: center; padding: 25px; box-sizing: border-box; border: 1px solid #eee; }
-        .card-back { transform: rotateY(180deg); background: #fafafa; }
-        .hanzi { font-size: 85px; color: var(--primary); margin: 0; }
-        .pinyin { font-size: 26px; color: #555; margin: 10px 0; }
-        .meaning { font-size: 22px; font-weight: bold; color: #1d3557; }
-        .controls { margin-top: 25px; display: flex; gap: 15px; }
-        button { padding: 12px 25px; border-radius: 10px; border: none; background: var(--secondary); color: white; cursor: pointer; font-weight: 600; transition: 0.2s; }
-        button:disabled { background: #ccc; cursor: not-allowed; }
-        #status { margin-bottom: 15px; font-size: 14px; color: #666; font-style: italic; }
+        
+        .card-face { 
+            position: absolute; width: 100%; height: 100%; 
+            backface-visibility: hidden; display: flex; 
+            flex-direction: column; justify-content: center; 
+            align-items: center; border-radius: 25px; 
+            background: white; box-shadow: 0 10px 20px rgba(0,0,0,0.1); 
+            padding: 20px; text-align: center; box-sizing: border-box; 
+            border: 1px solid #eee; 
+        }
+        .card-back { transform: rotateY(180deg); border-left: 5px solid var(--secondary); }
+
+        /* FONT KHẢI THƯ CHUẨN NÉT MÓC */
+        .hanzi-wrapper { display: flex; gap: 8px; justify-content: center; margin-bottom: 5px; }
+        .hanzi-char { 
+            font-family: 'TrueKaiti', "Kaiti SC", "STKaiti", "KaiTi", serif !important; 
+            font-size: 105px; 
+            color: var(--primary); 
+            cursor: pointer; 
+            line-height: 1.2;
+            -webkit-font-smoothing: antialiased;
+        }
+        .hanzi-char.active { color: var(--orange); }
+
+        #stroke-target { 
+            width: 190px; height: 190px; border: 1px dashed #ccc; 
+            border-radius: 15px; margin-top: 10px; background: #fff; 
+            display: flex; align-items: center; justify-content: center; 
+        }
+
+        .pinyin { font-size: 28px; color: #555; margin: 10px 0; font-style: italic; }
+        .meaning { font-size: 24px; font-weight: bold; color: var(--dark); }
+        .mastery-badge { font-size: 13px; color: var(--orange); margin-top: 5px; font-weight: bold; }
+
+        .btn-group { display: flex; gap: 10px; margin-top: 15px; width: 100%; max-width: 400px; }
+        button.action { 
+            flex: 1; padding: 12px; border-radius: 12px; border: none; 
+            color: white; cursor: pointer; font-weight: bold; 
+            transition: 0.2s; box-shadow: 0 4px 0px rgba(0,0,0,0.2);
+        }
+        button.action:active { transform: translateY(2px); box-shadow: none; }
+        .btn-blue { background: var(--secondary); }
+        .btn-red { background: var(--primary); }
+        .btn-green { background: var(--success); }
+        .btn-orange { background: var(--orange); }
+
+        .btn-reset-data { margin-top: 30px; background: none; border: 1px solid #ccc; color: #999; padding: 8px 20px; border-radius: 20px; font-size: 11px; cursor: pointer; }
     </style>
 </head>
 <body>
 
-    <div id="status">Đang tải dữ liệu từ Google Sheets...</div>
+    <div id="status" style="font-size: 10px; color: #ccc;">Đang tải...</div>
+    
+    <div class="tab-menu">
+        <button id="tab-new" class="active" onclick="changeTab('new')">🆕 Mới</button>
+        <button id="tab-learning" onclick="changeTab('learning')">⏳ Đang học</button>
+        <button id="tab-mastered" onclick="changeTab('mastered')">🏆 Đã thuộc</button>
+    </div>
+
+    <div id="stats-text">Thẻ 0 / 0</div>
 
     <div class="container">
-        <div class="flashcard" id="card">
+        <div id="card" class="flashcard">
             <div class="card-face">
-                <p class="hanzi" id="front-text">...</p>
-                <p style="font-size: 12px; color: #ccc; margin-top: 20px;">Nhấp để lật</p>
+                <div id="hanzi-wrapper" class="hanzi-wrapper"></div>
+                <div id="mastery-count" class="mastery-badge"></div>
+                <div id="stroke-target"></div>
+                <button class="action btn-blue" style="margin-top: 15px; height: auto; padding: 10px 20px; font-size: 13px;" onclick="flipCard()">Xem nghĩa</button>
             </div>
-            <div class="card-face card-back">
+            <div class="card-face card-back" onclick="flipCard()">
                 <p class="pinyin" id="back-pinyin">...</p>
                 <p class="meaning" id="back-meaning">...</p>
-                <p style="font-size: 12px; color: #ccc; margin-top: 20px;">Nhấp để quay lại</p>
+                <small style="color:#ccc;">(Chạm để quay lại)</small>
             </div>
         </div>
     </div>
 
-    <div id="progress" style="margin-top: 15px; font-weight: bold;">0 / 0</div>
-
-    <div class="controls">
-        <button id="prevBtn" onclick="changeCard(-1)">Trước</button>
-        <button id="speakBtn" onclick="speak()" style="background: var(--primary)">🔊 Đọc</button>
-        <button id="nextBtn" onclick="changeCard(1)">Tiếp</button>
+    <div class="btn-group">
+        <button class="action btn-blue" onclick="changeCard(-1)">⬅️</button>
+        <button class="action btn-orange" onclick="shuffleWords()">🔀 Trộn</button>
+        <button class="action btn-blue" onclick="changeCard(1)">➡️</button>
     </div>
 
+    <div class="btn-group">
+        <button class="action btn-blue" style="flex: 0.3;" onclick="speak()">🔊</button>
+        <button class="action btn-red" onclick="handleMark(false)">❌ Quên</button>
+        <button class="action btn-green" onclick="handleMark(true)">✅ Thuộc</button>
+    </div>
+
+    <button class="btn-reset-data" onclick="resetAllProgress()">🔄 Đặt lại tiến độ</button>
+
+    <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
     <script>
-        // --- QUAN TRỌNG: Dán Web App URL của bạn vào đây ---
-        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby9w5vOFT8jgKjJRgLBXPpZCVN6zyAvJ8TTII7tODALBnLrcEHGPDXbm9GAlykQipxSZA/exec';
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw2XtzW0yIWD-hdSpIxgd3y4OhJ9ctdyz0O4ho6d26dzElQMVKsexxQLfjPsJ-22yPEpg/exec';
+        let originalWords = [], displayList = [], currentIndex = 0, currentTab = 'new', writer = null;
+        let db = JSON.parse(localStorage.getItem('hsk_mastery_final_kaiti') || "{}");
 
-        let words = [];
-        let currentIndex = 0;
-        const cardElement = document.getElementById('card');
-
-        // Hàm tải dữ liệu (An toàn hơn)
         async function loadData() {
             try {
                 const response = await fetch(SCRIPT_URL);
-                const data = await response.json();
-                
-                if (data && data.length > 0) {
-                    words = data;
-                    document.getElementById('status').innerText = "Đã tải xong!";
-                    updateUI();
-                } else {
-                    document.getElementById('status').innerText = "Sheets không có dữ liệu!";
-                }
-            } catch (e) {
-                console.error(e);
-                document.getElementById('status').innerText = "Lỗi: Không thể kết nối với App Script.";
-            }
+                originalWords = await response.json();
+                render();
+                document.getElementById('status').innerText = "Dữ liệu đã sẵn sàng";
+            } catch (e) { document.getElementById('status').innerText = "Lỗi kết nối!"; }
         }
 
-        // Cập nhật giao diện
+        function changeTab(tabName) {
+            currentTab = tabName;
+            document.querySelectorAll('.tab-menu button').forEach(b => b.classList.remove('active'));
+            document.getElementById('tab-' + tabName).classList.add('active');
+            render();
+        }
+
+        function render() {
+            if (currentTab === 'new') displayList = originalWords.filter(w => !db[w.hanzi] || db[w.hanzi].count === 0);
+            else if (currentTab === 'learning') displayList = originalWords.filter(w => db[w.hanzi] && db[w.hanzi].count >= 1 && db[w.hanzi].count <= 2);
+            else if (currentTab === 'mastered') displayList = originalWords.filter(w => db[w.hanzi] && db[w.hanzi].count >= 3);
+            currentIndex = 0;
+            updateUI();
+        }
+
         function updateUI() {
-            if (words.length === 0 || !words[currentIndex]) return;
+            const card = document.getElementById('card');
+            card.classList.remove('flipped');
+            const wrapper = document.getElementById('hanzi-wrapper');
+            const stats = document.getElementById('stats-text');
+            const mBadge = document.getElementById('mastery-count');
+            wrapper.innerHTML = ""; 
 
-            cardElement.classList.remove('flipped');
-            
-            // Cập nhật nội dung
-            document.getElementById('front-text').innerText = words[currentIndex].hanzi || "";
-            document.getElementById('back-pinyin').innerText = words[currentIndex].pinyin || "";
-            document.getElementById('back-meaning').innerText = words[currentIndex].meaning || "";
-            document.getElementById('progress').innerText = `${currentIndex + 1} / ${words.length}`;
-            
-            // Trình trạng nút
-            document.getElementById('prevBtn').disabled = (currentIndex === 0);
-            document.getElementById('nextBtn').disabled = (currentIndex === words.length - 1);
-        }
-
-        // Lật thẻ
-        cardElement.addEventListener('click', function() {
-            if (words.length > 0) {
-                this.classList.toggle('flipped');
-                speak();
+            if (displayList.length === 0) {
+                wrapper.innerHTML = "<div style='color:#ccc;font-size:16px;'>Danh sách trống</div>";
+                stats.innerText = "0 / 0";
+                mBadge.innerText = "";
+                document.getElementById('stroke-target').innerHTML = "";
+                return;
             }
-        });
 
-        // Chuyển thẻ
-        function changeCard(step) {
-            if (words.length === 0) return;
-            let next = currentIndex + step;
-            if (next >= 0 && next < words.length) {
-                currentIndex = next;
-                updateUI();
+            const w = displayList[currentIndex];
+            stats.innerText = `Thẻ ${currentIndex + 1} / ${displayList.length}`;
+            const count = (db[w.hanzi] && db[w.hanzi].count) ? db[w.hanzi].count : 0;
+            mBadge.innerText = count > 0 ? `Tiến độ: ${"⭐".repeat(count)}` : "Từ mới";
+
+            const chars = w.hanzi.trim().split("");
+            chars.forEach((char, index) => {
+                const span = document.createElement("span");
+                span.innerText = char;
+                span.className = "hanzi-char";
+                if(index === 0) span.classList.add('active'); 
+                span.onclick = (e) => {
+                    e.stopPropagation(); 
+                    document.querySelectorAll('.hanzi-char').forEach(c => c.classList.remove('active'));
+                    span.classList.add('active');
+                    drawChar(char);
+                };
+                wrapper.appendChild(span);
+            });
+
+            document.getElementById('back-pinyin').innerText = w.pinyin;
+            document.getElementById('back-meaning').innerText = w.meaning;
+            drawChar(chars[0]);
+        }
+
+        function drawChar(char) {
+            document.getElementById('stroke-target').innerHTML = ""; 
+            writer = HanziWriter.create('stroke-target', char, {
+                width: 180, height: 180, padding: 5,
+                strokeAnimationSpeed: 1.5, delayBetweenStrokes: 200, strokeColor: '#e63946'
+            });
+            writer.animateCharacter();
+        }
+
+        function flipCard() { document.getElementById('card').classList.toggle('flipped'); if(document.getElementById('card').classList.contains('flipped')) speak(); }
+        function changeCard(n) { if (displayList.length === 0) return; currentIndex = (currentIndex + n + displayList.length) % displayList.length; updateUI(); }
+        
+        function handleMark(isCorrect) {
+            if (displayList.length === 0) return;
+            const word = displayList[currentIndex].hanzi;
+            if (!db[word]) db[word] = { count: 0 };
+            if (isCorrect) db[word].count = Math.min(db[word].count + 1, 3);
+            else db[word].count = (db[word].count >= 3) ? 1 : 0;
+            localStorage.setItem('hsk_mastery_final_kaiti', JSON.stringify(db));
+            setTimeout(render, 300);
+        }
+
+        function speak() { if (displayList.length === 0) return; window.speechSynthesis.cancel(); const msg = new SpeechSynthesisUtterance(displayList[currentIndex].hanzi); msg.lang = 'zh-CN'; window.speechSynthesis.speak(msg); }
+        
+        function shuffleWords() {
+            if (displayList.length <= 1) return;
+            for (let i = displayList.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [displayList[i], displayList[j]] = [displayList[j], displayList[i]];
+            }
+            currentIndex = 0;
+            updateUI();
+        }
+
+        function resetAllProgress() {
+            if (confirm("Xóa toàn bộ tiến độ học tập?")) {
+                localStorage.removeItem('hsk_mastery_final_kaiti');
+                db = {};
+                render();
             }
         }
-
-        // Phát âm (Có chốt kiểm tra dữ liệu)
-        function speak() {
-            if (words.length === 0 || !words[currentIndex]) return;
-            
-            const textToSpeak = words[currentIndex].hanzi;
-            if (!textToSpeak) return;
-
-            window.speechSynthesis.cancel();
-            const msg = new SpeechSynthesisUtterance(textToSpeak);
-            msg.lang = 'zh-CN';
-            msg.rate = 0.8;
-            window.speechSynthesis.speak(msg);
-        }
-
-        // Khởi chạy khi mở trang
         window.onload = loadData;
     </script>
 </body>
